@@ -3,6 +3,7 @@ package config
 
 import (
 	"fmt"
+	"io"
 	"net/mail"
 	"os"
 	"path/filepath"
@@ -125,6 +126,9 @@ func Normalize(cfg types.VLoggoConfig) types.VLoggoConfig {
 	if cfg.Format.Timezone == "" && !cfg.FormatTimezoneSet {
 		cfg.Format.Timezone = defaults.Format.Timezone
 	}
+	if cfg.Format.Console == "" {
+		cfg.Format.Console = types.ConsoleText
+	}
 	if cfg.Rotation.RetentionDays == 0 && !cfg.RetentionDaysSet {
 		cfg.Rotation.RetentionDays = defaults.Rotation.RetentionDays
 	}
@@ -212,6 +216,9 @@ func Validate(cfg types.VLoggoConfig) error {
 	}
 	if _, err := time.LoadLocation(cfg.Format.Timezone); err != nil {
 		return fmt.Errorf("invalid IANA timezone %q: %w", cfg.Format.Timezone, err)
+	}
+	if cfg.Format.Console != types.ConsoleText && cfg.Format.Console != types.ConsoleJSON {
+		return fmt.Errorf("console format must be %q or %q", types.ConsoleText, types.ConsoleJSON)
 	}
 	for _, directory := range []string{cfg.Directory.Txt, cfg.Directory.Json} {
 		if strings.TrimSpace(directory) == "" || hasControl(directory) {
@@ -366,6 +373,9 @@ func ApplyInput(cfg *types.VLoggoConfig, input types.VLoggoConfigInput) {
 	if input.Format != nil && input.Format.Timezone != nil {
 		cfg.Format.Timezone, cfg.FormatTimezoneSet = *input.Format.Timezone, true
 	}
+	if input.Format != nil && input.Format.Console != nil {
+		cfg.Format.Console = *input.Format.Console
+	}
 	if input.Rotation != nil {
 		if input.Rotation.RetentionDays != nil {
 			cfg.Rotation.RetentionDays, cfg.RetentionDaysSet = *input.Rotation.RetentionDays, true
@@ -463,6 +473,17 @@ func WithRedact(fields ...string) Option {
 
 func WithFormat(format types.VLoggoFormat) Option {
 	return func(cfg *types.VLoggoConfig) { cfg.Format = format }
+}
+
+// WithConsoleFormat sets only the console format, keeping the timezone.
+func WithConsoleFormat(format types.ConsoleFormat) Option {
+	return func(cfg *types.VLoggoConfig) { cfg.Format.Console = format }
+}
+
+// WithConsoleWriters sets where console events go: out for DEBUG and INFO, err for WARN, ERROR,
+// FATAL and diagnostics. A nil writer keeps os.Stdout or os.Stderr.
+func WithConsoleWriters(out, err io.Writer) Option {
+	return func(cfg *types.VLoggoConfig) { cfg.ConsoleOut, cfg.ConsoleErr = out, err }
 }
 
 func WithRotation(rotation types.VLoggoRotation) Option {

@@ -95,6 +95,7 @@ logger, err := vloggo.NewInstanceE("api",
 | `rotation.maxFileSize` | `20 MiB` | Start a new segment before an append exceeds this byte count |
 | `rotation.maxTotalSize` | `1 GiB` | Maximum managed file size across enabled outputs |
 | `format.timezone` | System timezone | Text timestamps and daily filenames |
+| `format.console` | `text` | Console format: `text` or `json` (one JSONL object per line) |
 | `redact` | Empty | Field names or paths to replace with `[REDACTED]` |
 | `startupMessage` | `false` | Emit one `APP_START` event during construction |
 | `notify` | `true` only with valid SMTP settings | Send email for fatal events |
@@ -182,6 +183,25 @@ JSONL contains one JSON object per line:
 ```
 
 Optional `context`, `data`, and `error` fields are omitted when absent. Caller identifies source filename and line.
+
+### JSON console output
+
+Console events can use the same JSON object, one per line, for log shippers that read stdout (Vector, Fluent Bit, a container platform) and aggregators that ingest JSON lines (VictoriaLogs, Loki, Elasticsearch):
+
+```go
+logger, err := vloggo.NewInstanceE("api",
+	config.WithOutputs(types.VLoggoOutputs{Console: true}),
+	config.WithConsoleFormat(types.ConsoleJSON),
+)
+```
+
+Text stays the default. `DEBUG` and `INFO` go to stdout; `WARN`, `ERROR`, `FATAL` and diagnostics go to stderr. `WithConsoleWriters(out, err)` replaces either destination, for example to keep stdout free for a command's own output:
+
+```go
+config.WithConsoleWriters(os.Stderr, os.Stderr)
+```
+
+A nil writer keeps its default. `WithFormat` sets every format field, so call `WithConsoleFormat` after it when both are used.
 
 ## Rotation and retention
 

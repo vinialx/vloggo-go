@@ -1,5 +1,7 @@
 package types
 
+import "io"
+
 type Paths struct {
 	Txt  string `json:"txt,omitempty"`
 	Json string `json:"json,omitempty"`
@@ -22,12 +24,25 @@ type VLoggoOutputsInput struct {
 	JSON    *bool `json:"json,omitempty"`
 }
 
+// ConsoleFormat selects how events are written to the console.
+type ConsoleFormat string
+
+const (
+	// ConsoleText writes the one-line text format (default).
+	ConsoleText ConsoleFormat = "text"
+	// ConsoleJSON writes one JSON object per line, the same object as the JSONL files.
+	ConsoleJSON ConsoleFormat = "json"
+)
+
 type VLoggoFormat struct {
 	Timezone string `json:"timezone,omitempty"`
+	// Console is the console format; empty means ConsoleText.
+	Console ConsoleFormat `json:"console,omitempty"`
 }
 
 type VLoggoFormatInput struct {
-	Timezone *string `json:"timezone,omitempty"`
+	Timezone *string        `json:"timezone,omitempty"`
+	Console  *ConsoleFormat `json:"console,omitempty"`
 }
 
 // Size limits use bytes. Zero selects the documented default.
@@ -98,6 +113,10 @@ type VLoggoConfig struct {
 	NotificationTimeoutSet bool           `json:"-"`
 	RetryDelaySet          bool           `json:"-"`
 	NotificationIssue      string         `json:"-"`
+	// ConsoleOut receives DEBUG and INFO console events; nil means os.Stdout.
+	ConsoleOut io.Writer `json:"-"`
+	// ConsoleErr receives WARN, ERROR, FATAL and diagnostic console events; nil means os.Stderr.
+	ConsoleErr io.Writer `json:"-"`
 }
 
 type PathsInput struct {

@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -607,3 +608,80 @@ func fakeSMTPConfig(port int) types.VLoggoSMTP {
 		ConnectionTimeout: 500, GreetingTimeout: 500, SocketTimeout: 500,
 	}
 }
+
+type syncBuffer struct {
+	mu   sync.Mutex
+	data strings.Builder
+}
+
+func (b *syncBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.data.Write(p)
+}
+
+func (b *syncBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.data.String()
+}
+
+func TestConsoleJSONFormatAndWriters(t *testing.T) {
+	out, errs := &syncBuffer{}, &syncBuffer{}
+	logger := newFeatureLogger(t, "console-json",
+		config.WithOutputs(types.VLoggoOutputs{Console: true}),
+		config.WithConsoleFormat(types.ConsoleJSON),
+		config.WithConsoleWriters(out, errs),
+		config.WithRedact("password"))
+	logger.Child(types.LogData{"requestId": "req-9"}).Info("JSON_CONSOLE", "console event", types.LogData{"count": 2, "password": "hidden"})
+	logger.Warn("JSON_WARN", "warning event")
+
+	var entry map[string]any
+	if err := json.Unmarshal([]byte(strings.TrimSpace(out.String())), &entry); err != nil {
+		t.Fatalf("console line is not one JSON object: %q (%v)", out.String(), err)
+	}
+	contextData, _ := entry["context"].(map[string]any)
+	data, _ := entry["data"].(map[string]any)
+	if entry["code"] != "JSON_CONSOLE" || entry["level"] != string(types.Info) || contextData["requestId"] != "req-9" ||
+		data["count"] != float64(2) || data["password"] != "[REDACTED]" {
+		t.Fatalf("unexpected console entry: %#v", entry)
+	}
+	if !regexp.MustCompile(`^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$`).MatchString(entry["timestamp"].(string)) {
+		t.Fatalf("timestamp is not UTC ISO 8601: %v", entry["timestamp"])
+	}
+	if strings.Contains(out.String(), "JSON_WARN") || !strings.Contains(errs.String(), `"code":"JSON_WARN"`) {
+		t.Fatalf("levels went to the wrong writer: out=%q err=%q", out.String(), errs.String())
+	}
+}
+
+func TestConsoleTextIsTheDefault(t *testing.T) {
+	out := &syncBuffer{}
+	logger := newFeatureLogger(t, "console-text",
+		config.WithOutputs(types.VLoggoOutputs{Console: true}),
+		config.WithConsoleWriters(out, nil))
+	logger.Info("TEXT_CONSOLE", "text event")
+	if line := out.String(); !strings.HasPrefix(line, "[console-text] [") || !strings.Contains(line, "[TEXT_CONSOLE] : text event") {
+		t.Fatalf("unexpected text line: %q", line)
+	}
+	if got := logger.GetConfig().Format.Console; got != types.ConsoleText {
+		t.Fatalf("default console format = %q", got)
+	}
+}
+
+func TestInvalidConsoleFormat(t *testing.T) {
+	ClearInstances()
+	t.Cleanup(ClearInstances)
+	if _, err := NewInstanceE("console-bad", config.WithConsoleFormat("xml")); err == nil {
+		t.Fatal("invalid console format accepted")
+	}
+	format := types.ConsoleJSON
+	logger, err := NewInstanceFromInputE(types.VLoggoConfigInput{
+		Client: ptr("console-input"), Outputs: &types.VLoggoOutputsInput{Text: ptr(false)},
+		Format: &types.VLoggoFormatInput{Console: &format},
+	})
+	if err != nil || logger.GetConfig().Format.Console != types.ConsoleJSON {
+		t.Fatalf("console format from input: %v", err)
+	}
+}
+
+func ptr[T any](value T) *T { return &value }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"strings"
 	"sync"
@@ -332,13 +333,8 @@ func (v *VLoggo) log(ctx context.Context, level types.LogLevel, code, message st
 	if nativeError != nil {
 		entry.Error = services.SerializeError(nativeError, cfg.Redact)
 	}
-	line := format.Line(entry)
 	if cfg.Outputs.Console {
-		writer := os.Stdout
-		if level == types.Warn || level == types.Error || level == types.Fatal {
-			writer = os.Stderr
-		}
-		_, _ = fmt.Fprint(writer, line)
+		_, _ = fmt.Fprint(consoleWriter(cfg, level), consoleLine(format, cfg, entry))
 	}
 	if file != nil {
 		if err := file.Write(entry); err != nil {
@@ -519,7 +515,30 @@ func diagnostic(cfg types.VLoggoConfig, code, message string) {
 		EventID: id, Client: cfg.Client, Level: types.Error,
 		Timestamp: format.IsoDate(), Code: code, Caller: "(internal)", Message: message,
 	}
-	_, _ = fmt.Fprint(os.Stderr, format.Line(entry))
+	_, _ = fmt.Fprint(consoleWriter(cfg, types.Error), consoleLine(format, cfg, entry))
+}
+
+// consoleLine formats entry as the configured console format.
+func consoleLine(format *services.FormatService, cfg types.VLoggoConfig, entry types.LogEntry) string {
+	if cfg.Format.Console == types.ConsoleJSON {
+		return format.JSONLine(entry)
+	}
+	return format.Line(entry)
+}
+
+// consoleWriter returns the configured writer of level: ConsoleOut for DEBUG and INFO,
+// ConsoleErr for the others, os.Stdout and os.Stderr when unset.
+func consoleWriter(cfg types.VLoggoConfig, level types.LogLevel) io.Writer {
+	if level == types.Warn || level == types.Error || level == types.Fatal {
+		if cfg.ConsoleErr != nil {
+			return cfg.ConsoleErr
+		}
+		return os.Stderr
+	}
+	if cfg.ConsoleOut != nil {
+		return cfg.ConsoleOut
+	}
+	return os.Stdout
 }
 
 func collectMetadata(values []any, patterns []string) (types.LogData, error) {
