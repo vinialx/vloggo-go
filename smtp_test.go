@@ -177,7 +177,7 @@ func (server *fakeSMTP) port() int {
 }
 
 func (server *fakeSMTP) handle(connection net.Conn) {
-	defer connection.Close()
+	defer func() { _ = connection.Close() }()
 	reader := bufio.NewReader(connection)
 	writer := bufio.NewWriter(connection)
 	write := func(value string) bool {

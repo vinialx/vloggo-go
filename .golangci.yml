@@ -1,0 +1,51 @@
+version: "2"
+
+# Standards: docs/README.md (documentation and package layout).
+linters:
+  enable:
+    - revive
+    - godot
+    - depguard
+  settings:
+    revive:
+      rules:
+        - name: exported
+          arguments: ["checkPrivateReceivers", "sayRepetitiveInsteadOfStutters"]
+        - name: package-comments
+    godot:
+      scope: declarations
+      capital: false
+    depguard:
+      rules:
+        record-is-a-leaf:
+          files: ["**/internal/record/**"]
+          deny:
+            - pkg: github.com/vinialx/vloggo-go/v3
+              desc: internal/record imports no package of this module
+        redact-is-a-leaf:
+          files: ["**/internal/redact/**"]
+          deny:
+            - pkg: github.com/vinialx/vloggo-go/v3
+              desc: internal/redact imports no package of this module
+        format-renders-only:
+          files: ["**/internal/format/**"]
+          deny:
+            - pkg: github.com/vinialx/vloggo-go/v3/internal/file
+              desc: internal/format imports only internal/record
+            - pkg: github.com/vinialx/vloggo-go/v3/internal/email
+              desc: internal/format imports only internal/record
+            - pkg: github.com/vinialx/vloggo-go/v3/internal/redact
+              desc: internal/format imports only internal/record
+            - pkg: github.com/vinialx/vloggo-go/v3/internal/remote
+              desc: internal/format imports only internal/record
+        outputs-are-independent:
+          files: ["**/internal/file/**", "**/internal/email/**", "**/internal/remote/**"]
+          deny:
+            - pkg: github.com/vinialx/vloggo-go/v3/internal/file
+              desc: an output never imports another output
+            - pkg: github.com/vinialx/vloggo-go/v3/internal/email
+              desc: an output never imports another output
+            - pkg: github.com/vinialx/vloggo-go/v3/internal/remote
+              desc: an output never imports another output
+            - pkg: github.com/vinialx/vloggo-go/v3/internal/redact
+              desc: values are redacted before they reach an output

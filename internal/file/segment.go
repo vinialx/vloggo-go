@@ -187,18 +187,21 @@ func appendSafe(filename, content string) error {
 	if err != nil {
 		return err
 	}
-	defer file.Close()
 	opened, err := file.Stat()
 	if err != nil {
+		_ = file.Close()
 		return err
 	}
 	after, err := os.Lstat(filename)
 	if err != nil || !after.Mode().IsRegular() || !os.SameFile(opened, after) {
+		_ = file.Close()
 		return errUnsafeLogPath
 	}
-	if content == "" {
-		return nil
+	if content != "" {
+		if _, err := file.WriteString(content); err != nil {
+			_ = file.Close()
+			return err
+		}
 	}
-	_, err = file.WriteString(content)
-	return err
+	return file.Close()
 }

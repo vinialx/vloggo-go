@@ -17,6 +17,8 @@
             go
             gopls
             gotools
+            golangci-lint
+            gofumpt
           ];
 
           shellHook = ''

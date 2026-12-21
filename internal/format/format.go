@@ -124,7 +124,8 @@ func (s *Service) Line(entry record.Entry) string {
 		suffix = " > " + strings.Join(parts, " > ")
 	}
 	message := strings.Join(strings.Fields(safeText(entry.Message)), " ")
-	return fmt.Sprintf("[%s] [%s] [%s] [%s] [%s] : %s%s\n",
+	return fmt.Sprintf(
+		"[%s] [%s] [%s] [%s] [%s] : %s%s\n",
 		headerSafe(client), s.Date(timestamp), ShortID(entry.EventID), level, headerSafe(entry.Code),
 		message, suffix,
 	)

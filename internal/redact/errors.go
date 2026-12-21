@@ -15,7 +15,7 @@ func (s *sanitizer) errorValue(err error, path []string, depth int) map[string]a
 		return map[string]any{"name": errorName(err), "message": "[MaxDepth]"}
 	}
 	value := reflect.ValueOf(err)
-	if value.Kind() == reflect.Ptr && !value.IsNil() {
+	if value.Kind() == reflect.Pointer && !value.IsNil() {
 		key := visitKey{kind: value.Kind(), ptr: value.Pointer()}
 		if s.ancestors[key] {
 			return map[string]any{"name": errorName(err), "message": circularValue}
@@ -95,7 +95,7 @@ func isNilError(err error) bool {
 	}
 	value := reflect.ValueOf(err)
 	switch value.Kind() {
-	case reflect.Chan, reflect.Func, reflect.Interface, reflect.Map, reflect.Ptr, reflect.Slice:
+	case reflect.Chan, reflect.Func, reflect.Interface, reflect.Map, reflect.Pointer, reflect.Slice:
 		return value.IsNil()
 	default:
 		return false
@@ -118,7 +118,7 @@ func errorName(err error) string {
 // errorFields returns the exported struct fields of err.
 func errorFields(err error) map[string]any {
 	value := reflect.ValueOf(err)
-	for value.Kind() == reflect.Ptr || value.Kind() == reflect.Interface {
+	for value.Kind() == reflect.Pointer || value.Kind() == reflect.Interface {
 		if value.IsNil() {
 			return nil
 		}

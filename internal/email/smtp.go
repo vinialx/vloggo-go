@@ -34,8 +34,9 @@ func send(ctx context.Context, cfg Config, entry record.Entry) error {
 	if err != nil {
 		return err
 	}
-	defer conn.Close()
-	defer client.Close()
+	// Quit closes the session on success; these release it after a failure.
+	defer func() { _ = conn.Close() }()
+	defer func() { _ = client.Close() }()
 	stopCancel := context.AfterFunc(ctx, func() { _ = conn.Close() })
 	defer stopCancel()
 

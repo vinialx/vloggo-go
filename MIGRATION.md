@@ -1,90 +1,104 @@
-# Migrating to VLoggo Go 2
+# Migrating from v2 to v3
 
-VLoggo Go 2 keeps existing two-argument logging calls and legacy configuration options where practical. It adds independent outputs, severity filtering, structured event data, child context, redaction, rotation controls, SMTP settings, and lifecycle methods. Review these API and behavior changes before upgrading.
+v3 has one public package, no global registry, no legacy aliases and `time.Duration` timings. The event format (console, text, JSONL, email) is unchanged. Notes for upgrading from v1 are in the [v2.1.0 MIGRATION.md](https://github.com/vinialx/vloggo-go/blob/v2.1.0/MIGRATION.md).
 
-## Module path
-
-Go 2 uses the `/v2` module path. Update the dependency and every import:
+## Module and imports
 
 ```sh
-go get github.com/vinialx/vloggo-go/v2@v2.0.0
+go get github.com/vinialx/vloggo-go/v3
 ```
 
 ```go
+// v2
 import (
 	vloggo "github.com/vinialx/vloggo-go/v2"
 	"github.com/vinialx/vloggo-go/v2/config"
 	"github.com/vinialx/vloggo-go/v2/types"
 )
+
+// v3
+import vloggo "github.com/vinialx/vloggo-go/v3"
 ```
 
-## Logging calls
+Every `config.WithX` becomes `vloggo.WithX`, and every `types.X` becomes `vloggo.X` with the new name below.
 
-Existing calls remain valid:
+## Constructors and registry
+
+| v2 | v3 |
+|---|---|
+| `NewInstanceE(client, opts...)` | `New(client, opts...)` |
+| `NewInstance(client, opts...)` (fallback logger on error) | `New`; handle the error |
+| `NewInstanceFromInputE(input)`, `NewInstanceFromInput(input)` | `NewFromInput(input)` |
+| `NewInstanceFromConfigE(cfg)`, `NewInstanceFromConfig(cfg)` | `New(client, opts...)` or `NewFromInput` |
+| `Clone(base, client, opts...)` | `New` with the same options |
+| `RemoveInstance`, `ClearInstances`, `GetAllInstances` | Removed. Keep the logger you created and call `Close` |
+
+`New` always returns a new logger. In v2 a second `NewInstance` with the same client returned the first logger and ignored the new options.
+
+## Types and methods
+
+| v2 | v3 |
+|---|---|
+| `*vloggo.VLoggo` | `*vloggo.Logger` |
+| `logger.GetConfig()` | `logger.Config()` |
+| `types.VLoggoConfig` | `vloggo.Config` |
+| `types.VLoggoConfigInput` | `vloggo.ConfigInput` |
+| `types.VLoggoOutputs`, `types.VLoggoOutputsInput` | `vloggo.Outputs`, `vloggo.OutputsInput` |
+| `types.VLoggoFormat`, `types.VLoggoFormatInput` | `vloggo.Format`, `vloggo.FormatInput` |
+| `types.VLoggoRotation`, `types.VLoggoRotationInput` | `vloggo.Rotation`, `vloggo.RotationInput` |
+| `types.VLoggoSMTP`, `types.VLoggoSMTPInput` | `vloggo.SMTP`, `vloggo.SMTPInput` |
+| `types.Paths{Txt, Json}`, `types.PathsInput` | `vloggo.Paths{Text, JSON}`, `vloggo.PathsInput` |
+| `types.LogLevel`, `types.Debug` ... `types.Fatal` | `vloggo.Level`, `vloggo.LevelDebug` ... `vloggo.LevelFatal` |
+| `types.LogData` | `vloggo.Data` |
+| `types.ConsoleText`, `types.ConsoleJSON`, `types.ConsoleFormat` | `vloggo.ConsoleText`, `vloggo.ConsoleJSON`, `vloggo.ConsoleFormat` |
+| `types.LogEntry`, `types.LogError` | Internal; not needed by callers |
+| `config.DefaultDirectory`, `config.DefaultRetentionDay` | `vloggo.DefaultDirectory`, `vloggo.DefaultRetentionDays` |
+
+## Removed legacy options and fields
+
+| v2 | v3 |
+|---|---|
+| `WithConsole(b)`, `Config.Console` | `WithOutputs(vloggo.Outputs{Console: b, ...})` |
+| `WithJSON(b)`, `Config.Json` | `WithOutputs(vloggo.Outputs{JSON: b, ...})` |
+| `WithDebug(true)`, `Config.Debug` | `WithLevel(vloggo.LevelDebug)` |
+| `WithFilecount`, `Config.Filecount`, input `filecount` | Removed. Use `Rotation.RetentionDays` and `Rotation.MaxTotalSize` |
+| `...Set` fields (`ClientSet`, `SecureSet`, ...) | Removed. Explicit values are tracked internally |
+| `NotificationIssue` | Removed. The problem is reported as an `SMTP_CONFIG` diagnostic |
+| `config.Normalize`, `Resolve`, `Validate`, `ValidateSMTP`, `FromInput`, `ApplyInput`, `Date` | Removed. `New`, `NewFromInput` and `Update` validate |
+
+`WithOutputs` sets all three flags, so list every output you want.
+
+## Durations
+
+Timings are `time.Duration` instead of milliseconds:
 
 ```go
-logger.Info("APP_READY", "Service started")
-logger.Error("DB_FAILED", "Database query failed")
+// v2
+config.WithThrottle(300_000)
+config.WithNotificationTimeout(10_000)
+types.VLoggoSMTP{ConnectionTimeout: 5000}
+
+// v3
+vloggo.WithThrottle(5 * time.Minute)
+vloggo.WithNotificationTimeout(10 * time.Second)
+vloggo.SMTP{ConnectionTimeout: 5 * time.Second}
 ```
 
-Add structured metadata as variadic arguments. Prefer `types.LogData` for event fields and pass native Go errors as `error` values:
+In JSON input they accept Go duration strings (`"5m"`) and still accept numbers of milliseconds, so v2 JSON keeps its meaning.
 
-```go
-logger.Error("DB_FAILED", "Database query failed",
-	types.LogData{"database": "primary", "requestId": "req-8f21"},
-	err,
-)
-```
+## JSON input
 
-Go severity constants are uppercase: `types.Debug`, `types.Info`, `types.Warn`, `types.Error`, and `types.Fatal`. String levels are normalized to uppercase during validation.
+| v2 key | v3 key |
+|---|---|
+| `json`, `console`, `debug` | `outputs.json`, `outputs.console`, `level` |
+| `filecount` | removed |
+| `directory.txt` | `directory.text` |
 
-## Configuration API
+Explicit invalid values still fail validation. A zero SMTP timeout now selects the default instead of failing.
 
-Go 2 uses functional options instead of JavaScript object configuration:
+## Option behavior
 
-```go
-logger, err := vloggo.NewInstanceE("api",
-	config.WithLevel(types.Warn),
-	config.WithOutputs(types.VLoggoOutputs{
-		Console: true,
-		Text:    true,
-		JSON:    true,
-	}),
-)
-```
-
-Legacy `WithConsole`, `WithJSON`, and `WithDebug` options remain supported. `WithDebug(true)` selects DEBUG only when no explicit level is set. The default level is INFO. Text, JSONL, and console outputs are independent; console-only mode does not create file directories.
-
-Use `NewInstanceE`, `NewInstanceFromConfigE`, or `NewInstanceFromInputE` when the caller must handle validation errors. Compatibility constructors without the `E` suffix report invalid configuration through a diagnostic and return a default logger.
-
-Remote JSON should decode into `types.VLoggoConfigInput`, whose pointer fields distinguish omitted settings from explicit `false` and `0`. Nested input objects merge with defaults. Use `GetConfig` for an independent snapshot and `Update` for validated changes. Invalid updates leave active settings unchanged.
-
-## Defaults and output changes
-
-- Default client comes from `CLIENT_NAME`, then `VLoggo`.
-- Default directories are `~/[client]/logs` and `~/[client]/json`.
-- Text timestamps use milliseconds and configured IANA timezone. JSONL timestamps remain UTC.
-- Text IDs use `evt-` plus eight UUID hex characters. JSONL and email use full UUIDs.
-- JSONL includes `eventId`, `client`, `level`, `timestamp`, `code`, `caller`, `message`, and optional `context`, `data`, and `error` fields.
-- No startup banner is written unless `WithStartupMessage(true)` is set.
-- Rotation supports daily files, size-based segments, retention days, file counts, and a combined storage limit. Size limits use byte counts.
-
-Consumers that parse exact text field layouts or require the old JSON field set must update their parsers.
-
-## Child loggers and redaction
-
-Use `Child(types.LogData)` to attach request or job context. Child context is copied and nested children override inherited keys. Children share parent outputs, SMTP state, rotation, and lifecycle.
-
-Redaction patterns match field names at any depth or dotted paths, including `*` wildcard segments. Redaction runs before output and does not mutate input values. Go errors do not have a standard stack interface; VLoggo includes stack text only when an error implements `StackTrace() string`.
-
-## SMTP and fatal behavior
-
-Notifications use `WithNotify`, `WithSMTP`, `WithThrottle`, `WithNotificationTimeout`, and `WithRetryDelay`. Environment values are read from `CLIENT_NAME` and `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM`, and `SMTP_TO`. VLoggo does not load `.env` files.
-
-When notifications are disabled, SMTP environment values are not loaded. Complete valid SMTP settings enable notifications when `WithNotify` is omitted. Partial environment settings remain silent. Explicit `WithNotify(true)` with invalid SMTP settings emits one diagnostic when console output is enabled and continues logging.
-
-`Fatal` logs and waits synchronously for an enabled notification. It never calls `os.Exit`. Use `FatalContext` to apply a context deadline and receive notification errors. Unlike the JavaScript API, Go logging and SMTP delivery are synchronous.
-
-## Shutdown
-
-Call `Flush(ctx)` to wait for accepted events and cleanup. Call `Close(ctx)` to reject new events, drain active work, and release resources. `Close` is idempotent. VLoggo does not install signal handlers; applications should manage OS signals and shutdown contexts.
+- `WithFormat` keeps the current value of an empty field, so `WithFormat(vloggo.Format{Timezone: "UTC"})` no longer resets the console format. Order with `WithConsoleFormat` no longer matters.
+- `WithDirectory` keeps the current path of an empty field.
+- `WithSMTP` with `Secure: false` on port 465 still infers TLS. Use `SMTPInput.Secure` or `SMTP_SECURE=false` to force a plain connection on that port.
+- SMTP debug traces go to the console writer instead of stdout directly.

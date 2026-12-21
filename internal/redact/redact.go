@@ -95,7 +95,7 @@ func (s *sanitizer) value(value reflect.Value, path []string, depth int) any {
 			return fmt.Sprint(number)
 		}
 		return number
-	case reflect.Ptr:
+	case reflect.Pointer:
 		if value.IsNil() {
 			return nil
 		}
