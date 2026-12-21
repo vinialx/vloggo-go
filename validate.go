@@ -32,6 +32,13 @@ func resolve(s settings) (settings, string, error) {
 	if err := validate(s); err != nil {
 		return s, "", err
 	}
+	for index, output := range cfg.RemoteOutputs {
+		output = output.withDefaults()
+		if err := output.validate(); err != nil {
+			return s, "", fmt.Errorf("remote output %d: %w", index, err)
+		}
+		cfg.RemoteOutputs[index] = output
+	}
 	for _, directory := range []*string{&cfg.Directory.Text, &cfg.Directory.JSON} {
 		if absolute, err := filepath.Abs(*directory); err == nil {
 			*directory = absolute

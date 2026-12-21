@@ -25,6 +25,8 @@ type ConfigInput struct {
 	NotificationTimeout *Duration      `json:"notificationTimeout,omitempty"`
 	RetryDelay          *Duration      `json:"retryDelay,omitempty"`
 	SMTP                *SMTPInput     `json:"smtp,omitempty"`
+	// RemoteOutputs, when not nil, replaces the remote outputs; an empty list removes them.
+	RemoteOutputs []RemoteOutputInput `json:"remoteOutputs,omitempty"`
 }
 
 // OutputsInput is a partial [Outputs].
@@ -134,6 +136,12 @@ func (input ConfigInput) apply(s *settings) {
 	if input.SMTP != nil {
 		s.smtpSet = true
 		input.SMTP.apply(s)
+	}
+	if input.RemoteOutputs != nil {
+		cfg.RemoteOutputs = make([]RemoteOutput, 0, len(input.RemoteOutputs))
+		for _, output := range input.RemoteOutputs {
+			cfg.RemoteOutputs = append(cfg.RemoteOutputs, output.output())
+		}
 	}
 }
 

@@ -110,14 +110,17 @@ func emailConfig(cfg Config) email.Config {
 	return result
 }
 
-// Config returns a copy of the resolved configuration.
+// Config returns a copy of the resolved configuration. Remote output header values are
+// replaced by "[REDACTED]".
 func (l *Logger) Config() Config {
 	if l == nil || l.state == nil {
 		return Config{}
 	}
 	l.state.mu.Lock()
 	defer l.state.mu.Unlock()
-	return l.state.settings.cfg.clone()
+	cfg := l.state.settings.cfg.clone()
+	cfg.RemoteOutputs = maskRemoteHeaders(cfg.RemoteOutputs)
+	return cfg
 }
 
 // Debug writes a DEBUG event. code is a stable identifier such as "HTTP_START"; metadata is any

@@ -76,6 +76,8 @@ type Config struct {
 	RetryDelay time.Duration
 	// SMTP is the notification server. When empty, it is read from the SMTP_* variables.
 	SMTP SMTP
+	// RemoteOutputs send events to log receivers over HTTP. See [RemoteOutput].
+	RemoteOutputs []RemoteOutput
 	// ConsoleOut receives DEBUG and INFO console events; nil means os.Stdout.
 	ConsoleOut io.Writer
 	// ConsoleErr receives WARN, ERROR, FATAL and diagnostic console events; nil means os.Stderr.
@@ -178,10 +180,11 @@ func defaultConfig(client string) Config {
 	}
 }
 
-// clone returns cfg with its own slices.
+// clone returns cfg with its own slices and maps.
 func (cfg Config) clone() Config {
 	cfg.SMTP.To = append([]string(nil), cfg.SMTP.To...)
 	cfg.Redact = append([]string(nil), cfg.Redact...)
+	cfg.RemoteOutputs = cloneRemoteOutputs(cfg.RemoteOutputs)
 	return cfg
 }
 
