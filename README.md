@@ -8,6 +8,7 @@ Structured logging for Go services. Each event goes to the console, daily text a
 - Console in text or JSON, with configurable writers.
 - Daily files with size segments, retention by age and total size, symlink-safe writes.
 - FATAL emails with throttle, retry delay, timeout and TLS.
+- Remote outputs in OTLP protobuf, OTLP JSON or JSON lines, with batching, gzip, retries with backoff, a bounded queue that never blocks the caller, and per-output stats.
 - `Update`, `Flush` and `Close` with contexts. `Fatal` never exits the process.
 
 ## Install
@@ -16,7 +17,7 @@ Structured logging for Go services. Each event goes to the console, daily text a
 go get github.com/vinialx/vloggo-go/v3
 ```
 
-Requires Go 1.24.3 or newer.
+Requires Go 1.26 or newer. Dependencies: the official OTLP protobuf types (`go.opentelemetry.io/proto/otlp`) and `google.golang.org/protobuf`; no gRPC.
 
 ## Quick start
 
@@ -101,12 +102,28 @@ logger, err := vloggo.NewFromInput(input)
 
 Invalid configuration returns an error. `Update(opts...)` changes a running logger and leaves it unchanged on error. See [docs/configuration.md](docs/configuration.md) for every field and default.
 
+## Remote outputs
+
+```go
+logger, err := vloggo.New("gateway",
+	vloggo.WithRemoteOutputs(vloggo.RemoteOutput{
+		URL:      "https://logs.example.com/insert/opentelemetry/v1/logs", // OTLP protobuf by default
+		Headers:  map[string]string{"Authorization": "Bearer " + os.Getenv("LOG_TOKEN")},
+		Gzip:     true,
+		Resource: map[string]string{"service.instance.id": "gw-1", "deployment.environment": "production"},
+	}),
+)
+```
+
+Each remote output has its own queue and worker. A full queue drops the oldest event; failures are retried with backoff and reported once on the console; `logger.Stats()` counts sent, dropped and failed events. `Close(ctx)` sends what is queued until ctx ends. VictoriaLogs accepts `otlp-protobuf` and `jsonl` but refuses `otlp-json`. See [docs/remote.md](docs/remote.md).
+
 ## Documentation
 
 | Page | Subject |
 |---|---|
 | [docs/configuration.md](docs/configuration.md) | Options, JSON input, defaults, validation, environment |
 | [docs/outputs.md](docs/outputs.md) | Event fields, console, text and JSONL formats |
+| [docs/remote.md](docs/remote.md) | Remote outputs: formats, OTLP mapping, delivery, stats |
 | [docs/redaction.md](docs/redaction.md) | Redaction paths, errors, limits |
 | [docs/rotation.md](docs/rotation.md) | File names, size segments, retention |
 | [docs/smtp.md](docs/smtp.md) | FATAL emails |

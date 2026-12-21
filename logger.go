@@ -13,6 +13,7 @@ import (
 	"github.com/vinialx/vloggo-go/v3/internal/format"
 	"github.com/vinialx/vloggo-go/v3/internal/record"
 	"github.com/vinialx/vloggo-go/v3/internal/redact"
+	"github.com/vinialx/vloggo-go/v3/internal/remote"
 )
 
 // Logger writes events to the enabled outputs. It is safe for concurrent use. Loggers made by
@@ -30,6 +31,7 @@ type loggerState struct {
 	file         *fileGeneration
 	format       *format.Service
 	email        *email.Service
+	remotes      []*remote.Output
 	closed       bool
 	inflight     int
 	idle         chan struct{}
@@ -76,6 +78,9 @@ func newLogger(s settings) (*Logger, error) {
 		file:     &fileGeneration{service: file.New(fileConfig(cfg))},
 		format:   format.New(cfg.Client, cfg.Format.Timezone),
 		email:    email.New(emailConfig(cfg)),
+	}
+	if state.remotes, err = startRemotes(cfg, state.reportRemote); err != nil {
+		return nil, err
 	}
 	logger := &Logger{state: state}
 	if err := state.file.service.Initialize(); err != nil {
@@ -172,7 +177,7 @@ func (l *Logger) log(ctx context.Context, level Level, code, message string, met
 		state.mu.Unlock()
 		return nil
 	}
-	fileGen, formatter, notifier := state.file, state.format, state.email
+	fileGen, formatter, notifier, remotes := state.file, state.format, state.email, state.remotes
 	contextValues := cloneData(l.context)
 	state.beginLocked()
 	fileGen.pending.Add(1)
@@ -203,6 +208,9 @@ func (l *Logger) log(ctx context.Context, level Level, code, message string, met
 	}
 	if err := fileGen.service.Write(entry); err != nil {
 		diagnostic(cfg, "FILE_WRITE", err.Error())
+	}
+	for _, output := range remotes {
+		output.Enqueue(entry)
 	}
 	if level == LevelFatal && cfg.Notify {
 		if err := notifier.NotifyFatal(ctx, entry); err != nil {

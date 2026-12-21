@@ -1,5 +1,5 @@
 // Package vloggo is a structured logger that writes each event to the console, daily text and
-// JSONL files and, for FATAL events, email.
+// JSONL files, remote log receivers over HTTP (OTLP or JSON lines) and, for FATAL events, email.
 //
 // Every event has a level, a stable code, a message, the caller, a random event ID, a UTC
 // timestamp and optional context, data and error fields. Values are copied and redacted before

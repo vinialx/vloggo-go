@@ -39,6 +39,7 @@ Each call to `New` returns a new, independent logger. Keep the one you need; two
 | `RetryDelay` | 1s | Wait after a failed email |
 | `SMTP.*Timeout` | 10s | Connection, greeting and command timeouts |
 | `ConsoleOut`, `ConsoleErr` | stdout, stderr | Console writers ([outputs.md](outputs.md)) |
+| `RemoteOutputs` | none | HTTP log receivers ([remote.md](remote.md)) |
 
 The default directories follow the client name, also after `Update(WithClient(...))`, unless a directory was set explicitly.
 
@@ -61,6 +62,7 @@ Options apply in order. Struct options merge: an empty string or zero number kee
 | `WithNotify` | `Notify`, explicitly |
 | `WithThrottle`, `WithRetryDelay`, `WithNotificationTimeout` | Notification timing |
 | `WithSMTP` | `SMTP`, and stops reading `SMTP_*` |
+| `WithRemoteOutputs` | Replaces `RemoteOutputs` |
 | `WithInput` | The fields set in a `ConfigInput` |
 
 ## JSON input

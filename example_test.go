@@ -5,6 +5,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"time"
 
@@ -163,4 +165,37 @@ func ExampleLogger_Close() {
 	fmt.Println(logger.Close(ctx))
 	// Output:
 	// <nil>
+}
+
+// Send events as JSON lines to a receiver such as VictoriaLogs. Stats counts what each remote
+// output sent, dropped and failed.
+func ExampleWithRemoteOutputs() {
+	receiver := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	defer receiver.Close()
+
+	logger, err := vloggo.New(
+		"api",
+		vloggo.WithOutputs(vloggo.Outputs{}),
+		vloggo.WithRemoteOutputs(vloggo.RemoteOutput{
+			Name:          "victorialogs",
+			URL:           receiver.URL + "/insert/jsonline?_msg_field=message&_time_field=timestamp&_stream_fields=client",
+			Format:        vloggo.RemoteJSONLines,
+			AllowInsecure: true, // the test receiver is plain http
+		}),
+	)
+	if err != nil {
+		panic(err)
+	}
+	logger.Info("APP_READY", "Service started")
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := logger.Close(ctx); err != nil {
+		panic(err)
+	}
+	for _, stats := range logger.Stats() {
+		fmt.Println(stats.Name, stats.Sent, stats.Dropped, stats.Failed)
+	}
+	// Output:
+	// victorialogs 1 0 0
 }

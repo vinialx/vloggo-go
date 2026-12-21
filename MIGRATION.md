@@ -1,6 +1,6 @@
 # Migrating from v2 to v3
 
-v3 has one public package, no global registry, no legacy aliases and `time.Duration` timings. The event format (console, text, JSONL, email) is unchanged. Notes for upgrading from v1 are in the [v2.1.0 MIGRATION.md](https://github.com/vinialx/vloggo-go/blob/v2.1.0/MIGRATION.md).
+v3 has one public package, no global registry, no legacy aliases and `time.Duration` timings, and adds remote outputs ([docs/remote.md](docs/remote.md)). It requires Go 1.26. The event format (console, text, JSONL, email) is unchanged. Notes for upgrading from v1 are in the [v2.1.0 MIGRATION.md](https://github.com/vinialx/vloggo-go/blob/v2.1.0/MIGRATION.md).
 
 ## Module and imports
 

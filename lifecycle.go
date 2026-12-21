@@ -6,6 +6,7 @@ import (
 
 	"github.com/vinialx/vloggo-go/v3/internal/file"
 	"github.com/vinialx/vloggo-go/v3/internal/format"
+	"github.com/vinialx/vloggo-go/v3/internal/remote"
 )
 
 // Update applies opts to the current configuration. An invalid result returns an error and
@@ -33,29 +34,44 @@ func (l *Logger) Update(opts ...Option) error {
 		return err
 	}
 	cfg := resolved.cfg
+	remotes, retired, replaced := state.remotes, []*remote.Output(nil), false
+	if !sameRemotes(state.settings.cfg, cfg) {
+		started, err := startRemotes(cfg, state.reportRemote)
+		if err != nil {
+			state.mu.Unlock()
+			return err
+		}
+		remotes, retired, replaced = started, state.remotes, true
+	}
 	if err := state.email.UpdateConfig(emailConfig(cfg)); err != nil {
 		state.mu.Unlock()
+		if replaced {
+			_ = closeRemotes(context.Background(), remotes)
+		}
 		return err
 	}
 	newFile := file.New(fileConfig(cfg))
 	if err := newFile.Initialize(); err != nil {
 		diagnostic(cfg, "FILE_INIT", err.Error())
 	}
-	previous := state.file
+	previous, previousCfg := state.file, state.settings.cfg
 	state.settings, state.issue = resolved, issue
 	state.file = &fileGeneration{service: newFile}
 	state.format = format.New(cfg.Client, cfg.Format.Timezone)
+	state.remotes = remotes
 	state.mu.Unlock()
 	go func() {
 		previous.pending.Wait()
 		_ = previous.service.Close()
 	}()
+	retireRemotes(retired, previousCfg)
 	state.reportSMTPIssue()
 	return nil
 }
 
-// Flush waits for the events already accepted and applies file retention. It returns
-// ctx.Err() if ctx ends first.
+// Flush waits for the events already accepted, applies file retention and sends everything
+// the remote outputs hold, ignoring their batch interval. It returns ctx.Err() if ctx ends
+// first; the remote outputs keep sending.
 func (l *Logger) Flush(ctx context.Context) error {
 	if l == nil || l.state == nil {
 		return errors.New("logger is not initialized")
@@ -73,14 +89,15 @@ func (l *Logger) Flush(ctx context.Context) error {
 		return ctx.Err()
 	}
 	state.mu.Lock()
-	fileGen := state.file
+	fileGen, remotes := state.file, state.remotes
 	state.mu.Unlock()
-	return fileGen.service.Flush()
+	return errors.Join(fileGen.service.Flush(), flushRemotes(ctx, remotes))
 }
 
-// Close rejects new events, waits for the events in flight and releases the files. Calling it
-// again returns the first result. If ctx ends first, Close returns ctx.Err() and the release
-// continues in the background.
+// Close rejects new events, waits for the events in flight, sends what the remote outputs
+// hold and releases the files. Calling it again returns the first result. If ctx ends first,
+// Close returns ctx.Err(); the events the remote outputs still hold are counted as dropped
+// and the files are released in the background.
 func (l *Logger) Close(ctx context.Context) error {
 	if l == nil || l.state == nil {
 		return nil
@@ -93,11 +110,16 @@ func (l *Logger) Close(ctx context.Context) error {
 	if !state.closeStarted {
 		state.closed, state.closeStarted = true, true
 		state.closeDone = make(chan struct{})
-		fileGen, notifier := state.file, state.email
+		fileGen, notifier, remotes := state.file, state.email, state.remotes
 		idle := state.idleLocked()
 		go func() {
+			select {
+			case <-idle:
+			case <-ctx.Done():
+			}
+			remoteErr := closeRemotes(ctx, remotes)
 			<-idle
-			err := errors.Join(notifier.Close(), fileGen.service.Close())
+			err := errors.Join(remoteErr, notifier.Close(), fileGen.service.Close())
 			state.mu.Lock()
 			state.closeErr = err
 			close(state.closeDone)

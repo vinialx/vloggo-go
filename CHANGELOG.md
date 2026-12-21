@@ -16,6 +16,9 @@ See [MIGRATION.md](MIGRATION.md).
 
 ### Added
 
+- Remote outputs (`RemoteOutput`, `WithRemoteOutputs`, `ConfigInput.remoteOutputs`): OTLP/HTTP protobuf, OTLP/HTTP JSON and JSON lines, several per logger, each with its own bounded queue (drops the oldest when full) and worker, batching by items, bytes and interval, gzip, retries of network errors, 429 and 5xx with capped exponential backoff, jitter and `Retry-After`, OTLP partial success handling, and drain on `Flush` and `Close`. https by default; header values are masked in `Config` and never logged.
+- `Logger.Stats` with sent, dropped, failed and queued counts per remote output.
+- Dependencies: `go.opentelemetry.io/proto/otlp` and `google.golang.org/protobuf`, without gRPC. Go 1.26 or newer is required.
 - `ConfigInput` decodes durations from Go duration strings or milliseconds (`Duration`).
 - GoDoc on every package and exported identifier, runnable examples, and pages under `docs/` with design decisions in `docs/decisions/`.
 - `golangci-lint` (revive, godot, depguard) and `gofumpt` in the development shell.
