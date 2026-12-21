@@ -47,6 +47,8 @@ Events are redacted before they are queued, so a remote output receives exactly 
 
 Receivers that flatten nested attributes (VictoriaLogs does) give the same field names as the JSON line, such as `context.requestId`. Keep per-event values out of `Resource`: resource attributes usually become stream labels.
 
+With VictoriaLogs `-opentelemetry.consistentPrefix` (v1.55 or later), OTLP fields are stored with a prefix: log attributes as `log.attribute.*` (`log.attribute.context.requestId`, `log.attribute.code`) and resource attributes as `resource.attribute.*` (`resource.attribute.service.name`). JSON lines are not prefixed, so with that flag the two formats give different field names; pick one format per store.
+
 OTLP JSON follows the OTLP/JSON rules: camelCase field names, enums as numbers, 64-bit integers as strings. The protobuf types are the official `go.opentelemetry.io/proto/otlp` ones, without gRPC ([ADR 0003](decisions/0003-official-otlp-protobuf-without-grpc.md)).
 
 ## Fields
