@@ -2,7 +2,7 @@
 
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org/); commits follow [Conventional Commits](https://www.conventionalcommits.org/).
 
-## [Unreleased]
+## [3.0.0] - 2026-12-20
 
 ### Breaking changes
 
@@ -21,7 +21,7 @@ See [MIGRATION.md](MIGRATION.md).
 - Dependencies: `go.opentelemetry.io/proto/otlp` and `google.golang.org/protobuf`, without gRPC. Go 1.26 or newer is required.
 - `ConfigInput` decodes durations from Go duration strings or milliseconds (`Duration`).
 - GoDoc on every package and exported identifier, runnable examples, and pages under `docs/` with design decisions in `docs/decisions/`.
-- `golangci-lint` (revive, godot, depguard) and `gofumpt` in the development shell.
+- `golangci-lint` (revive, godot, depguard) and `gofumpt` in the development shell, and a VictoriaLogs integration test (`-tags integration`, `docker-compose.yml`).
 
 ### Changed
 
@@ -48,7 +48,7 @@ See [MIGRATION.md](MIGRATION.md).
 
 - Port of VLoggo 2: independent console, text and JSONL outputs, levels, structured data, child context, redaction, size rotation and retention, SMTP notifications, `Update`, `Flush` and `Close`.
 
-[Unreleased]: https://github.com/vinialx/vloggo-go/compare/v2.1.0...HEAD
+[3.0.0]: https://github.com/vinialx/vloggo-go/compare/v2.1.0...v3.0.0
 [2.1.0]: https://github.com/vinialx/vloggo-go/compare/v2.0.1...v2.1.0
 [2.0.1]: https://github.com/vinialx/vloggo-go/compare/v2.0.0...v2.0.1
 [2.0.0]: https://github.com/vinialx/vloggo-go/releases/tag/v2.0.0

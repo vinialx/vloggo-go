@@ -143,6 +143,14 @@ golangci-lint run ./...
 gofumpt -l $(git ls-files '*.go')
 ```
 
+The integration test sends each remote format to a real VictoriaLogs ([docker-compose.yml](docker-compose.yml), port 19428) and reads the events back. Run it before a release:
+
+```sh
+docker compose up -d
+go test -tags integration -run Integration -count=1 .
+docker compose down
+```
+
 Standards are in [docs/README.md](docs/README.md).
 
 ## License

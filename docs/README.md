@@ -19,7 +19,7 @@ The API reference is the GoDoc of the package: `go doc -all github.com/vinialx/v
 - A function comment says what it does, what it returns (including nil and zero cases), the errors callers can branch on, and the reason for any non-obvious choice. Unexported code is commented only where the reason is not obvious.
 - The public API lives in the root package. The implementation lives in `internal/`, one package per subject, and `depguard` keeps the outputs independent of each other ([.golangci.yml](../.golangci.yml)).
 - One subject per file, about 300 lines at most. A page in `docs/` covers one subject and links to the others.
-- Format with `gofumpt`. Tests run with `go test -race ./...`.
+- Format with `gofumpt`. Tests run with `go test -race ./...`; before a release, also the VictoriaLogs integration test (`go test -tags integration`, see the [README](../README.md#development)). No benchmarks are kept.
 
 ## Package layout
 

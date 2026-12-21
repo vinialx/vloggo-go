@@ -1,0 +1,13 @@
+# VictoriaLogs for the integration test (integration_test.go). Data is not persisted.
+# The image has no shell, so the test waits for /health instead of a healthcheck.
+#
+#   docker compose up -d
+#   go test -tags integration -run Integration -count=1 .
+#   docker compose down
+services:
+  victorialogs:
+    image: victoriametrics/victoria-logs:v1.56.0
+    command:
+      - -storageDataPath=/tmp/victoria-logs-data
+    ports:
+      - "127.0.0.1:19428:9428"
