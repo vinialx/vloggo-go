@@ -2,6 +2,18 @@
 
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org/); commits follow [Conventional Commits](https://www.conventionalcommits.org/).
 
+## [3.1.0] - 2026-12-23
+
+The version number matches the TypeScript package `vloggo` 3.1.0, which has the same event format, options and remote outputs. No API changes.
+
+### Added
+
+- `AGENTS.md` with the rules for AI agents and the code standards of the project, and `.kiro/settings/mcp.json` with the MCP servers used in development.
+
+### Changed
+
+- The standards in `docs/README.md` now name `AGENTS.md` as their entry point for agents. The code already followed them: `golangci-lint`, `gofumpt`, `go vet` and `go test -race` pass without changes.
+
 ## [3.0.0] - 2026-12-20
 
 ### Breaking changes
@@ -48,6 +60,7 @@ See [MIGRATION.md](MIGRATION.md).
 
 - Port of VLoggo 2: independent console, text and JSONL outputs, levels, structured data, child context, redaction, size rotation and retention, SMTP notifications, `Update`, `Flush` and `Close`.
 
+[3.1.0]: https://github.com/vinialx/vloggo-go/compare/v3.0.0...v3.1.0
 [3.0.0]: https://github.com/vinialx/vloggo-go/compare/v2.1.0...v3.0.0
 [2.1.0]: https://github.com/vinialx/vloggo-go/compare/v2.0.1...v2.1.0
 [2.0.1]: https://github.com/vinialx/vloggo-go/compare/v2.0.0...v2.0.1
