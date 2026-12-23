@@ -14,6 +14,8 @@ The API reference is the GoDoc of the package: `go doc -all github.com/vinialx/v
 
 ## Standards
 
+Agents start from [AGENTS.md](../AGENTS.md), which summarizes the rules below.
+
 - Code, comments and documentation are in English. Commits follow Conventional Commits.
 - Every package has a package comment; every exported identifier has a GoDoc comment that starts with its name; comments are sentences ending with a period. `golangci-lint run ./...` enforces this (revive `exported` and `package-comments`, `godot`).
 - A function comment says what it does, what it returns (including nil and zero cases), the errors callers can branch on, and the reason for any non-obvious choice. Unexported code is commented only where the reason is not obvious.
